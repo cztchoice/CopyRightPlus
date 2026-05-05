@@ -1,12 +1,33 @@
 let websites_List = [];
+let websitesLoaded = false;
 
-chrome.storage.local.get(['websites_List'], function(value) {
-  websites_List = value.websites_List || [];
+function loadWebsitesList() {
+  return chrome.storage.local.get(['websites_List']).then(function(value) {
+    websites_List = Array.isArray(value.websites_List) ? value.websites_List : [];
+    websitesLoaded = true;
+    return websites_List;
+  });
+}
+
+function getWebsitesList() {
+  if (websitesLoaded) {
+    return Promise.resolve(websites_List);
+  }
+  return loadWebsitesList();
+}
+
+loadWebsitesList();
+
+chrome.storage.onChanged.addListener(function(changes, areaName) {
+  if (areaName === 'local' && changes.websites_List) {
+    websites_List = Array.isArray(changes.websites_List.newValue) ? changes.websites_List.newValue : [];
+    websitesLoaded = true;
+  }
 });
 
 chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
   let text = request.text;
-  chrome.tabs.query({ currentWindow: true, active: true }, function(tabs) {
+  chrome.tabs.query({ currentWindow: true, active: true }, async function(tabs) {
     if (tabs[0] && tabs[0].url) {  // Check if tabs[0].url is not undefined or null
       let url;
       try {
@@ -15,7 +36,8 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
         console.error('Error constructing URL:', error, 'from:', tabs[0].url);
         return;
       }
-      state(url, text);
+      await getWebsitesList();
+      state(url, text, tabs[0].id);
       enableCopy(url, text, tabs[0].id);
     }
   });
@@ -28,7 +50,11 @@ chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
   if (changeInfo.status === 'complete' && tab.url) {  // Check if tab.url is not undefined or null
     let hostname;
     try {
-      hostname = (new URL(tab.url)).hostname;
+      let url = new URL(tab.url);
+      if (!/^https?:$/.test(url.protocol)) {
+        return;
+      }
+      hostname = url.hostname;
     } catch (error) {
       console.error('Error constructing URL:', error, 'from:', tab.url);
       return;
@@ -37,7 +63,7 @@ chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
   }
 });
 
-function state(url, text) {
+function state(url, text, tabId) {
   if (text === 'state') {
     if (websites_List.indexOf(url + '#c') !== -1) {
       chrome.runtime.sendMessage({
@@ -49,6 +75,7 @@ function state(url, text) {
         a: 'true'
       });
     }
+    inject(tabId, url);
   }
 }
 
@@ -80,6 +107,7 @@ function enableCopy(url, text, tabId) {
 }
 
 async function inject(tabId, url) {
+  await getWebsitesList();
   if (url !== undefined && url !== null) {
     if (tabId !== undefined) {
       if (websites_List.indexOf(url + '#c') !== -1) {
