@@ -5,40 +5,126 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CopyRight+: Enable Right Click &amp; Copy</title>
   <style>
+    :root {
+      color-scheme: light;
+      --text: #1f2328;
+      --muted: #59636e;
+      --border: #d0d7de;
+      --surface: #f6f8fa;
+      --accent: #1f883d;
+    }
+    * { box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      max-width: 680px;
+      max-width: 760px;
       margin: 48px auto;
-      padding: 0 20px;
-      line-height: 1.6;
-      color: #222;
+      padding: 0 20px 48px;
+      line-height: 1.65;
+      color: var(--text);
     }
-    h1 { margin-bottom: 8px; }
-    p { color: #555; }
-    .links { display: flex; gap: 12px; margin: 24px 0; flex-wrap: wrap; }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 10px; font-size: 1.9rem; line-height: 1.25; }
+    p { color: var(--muted); margin: 0 0 14px; }
+    .links { display: flex; gap: 12px; margin: 24px 0 32px; flex-wrap: wrap; }
     .links a {
       display: inline-block;
       padding: 10px 16px;
       border-radius: 6px;
       text-decoration: none;
       font-weight: 500;
-      border: 1px solid #d0d7de;
-      color: #24292f;
+      border: 1px solid var(--border);
+      color: var(--text);
     }
-    .links a.primary { background: #1f883d; border-color: #1f883d; color: #fff; }
-    h2 { margin-top: 32px; font-size: 1.15rem; }
+    .links a.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    h2 {
+      margin: 32px 0 12px;
+      font-size: 1.2rem;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .card {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    .card h3 { margin: 0 0 6px; font-size: 1rem; color: var(--text); }
+    .card p { margin: 0; font-size: 0.92rem; }
+    ul { padding-left: 20px; color: var(--muted); }
+    li { margin-bottom: 8px; }
+    strong { color: var(--text); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--surface);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
   </style>
 </head>
 <body>
+  <span class="badge">Version 1.2.0 &middot; Chrome Manifest V3</span>
   <h1>CopyRight+: Enable Right Click &amp; Copy</h1>
-  <p>A lightweight Chrome Manifest V3 extension that restores text selection, copying, and right-click context menus on restricted websites.</p>
+  <p>A lightweight, privacy-first Chrome extension that restores text selection, copying, and right-click context menus on websites that block them.</p>
 
   <div class="links">
     <a class="primary" href="https://chromewebstore.google.com/detail/copyright+-enable-right-c/kbaclinpcndpdnephhcdgimdgnmbnckk">Install on Chrome Web Store</a>
     <a href="https://github.com/cztchoice/CopyRightPlus">View Source on GitHub</a>
   </div>
 
-  <h2>Privacy</h2>
-  <p>CopyRight+ stores your per-site rule list locally in your browser (<code>chrome.storage.local</code>). It does not collect, transmit, or share any personal data or browsing history.</p>
+  <h2>Modes &amp; Features</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>Enable Copy</h3>
+      <p>Restores selection and clipboard actions on the main page while keeping normal website interactions intact.</p>
+    </div>
+    <div class="card">
+      <h3>CopyRight+ Mode</h3>
+      <p>Stronger unlock across the page and nested <code>iframe</code>s for sites using aggressive mouse, keyboard, or context-menu blockers.</p>
+    </div>
+    <div class="card">
+      <h3>Opt-In Auto-Enable</h3>
+      <p>Optionally grant single-site access so a site unlocks automatically whenever you refresh or revisit it—off by default with zero upfront prompts.</p>
+    </div>
+  </div>
+
+  <h2>What's New in 1.2.0</h2>
+  <ul>
+    <li><strong>Opt-in Auto-Enable toggle</strong> in the popup: stays disabled until you enable a mode, requests permission only for the current domain when turned on, and revokes access automatically when you turn off or delete the site's rules.</li>
+    <li><strong>Idempotent page unlock</strong>: repeated activations never duplicate injected styles or event listeners.</li>
+    <li><strong>Cleaner &amp; safer Options page</strong>: live sync with popup changes, automatic manifest version display, and safe DOM rendering.</li>
+  </ul>
+
+  <h2 id="permissions">Permissions Explained</h2>
+  <ul>
+    <li><code>activeTab</code> &amp; <code>scripting</code>: Injects unlock scripts only into the active tab when you click the extension.</li>
+    <li><code>storage</code>: Saves your per-site mode rules locally on your device.</li>
+    <li><strong>Optional per-site host permissions</strong> (<code>optional_host_permissions</code>): Never requested at install time. Only requested for the exact current domain if you explicitly toggle <strong>Auto-Enable</strong> on, and automatically revoked when you disable Auto-Enable or remove all rules for that site.</li>
+  </ul>
+
+  <h2 id="privacy">Privacy Policy</h2>
+  <p>CopyRight+ stores your saved website rules exclusively in local browser storage (<code>chrome.storage.local</code>). It does not collect, track, transmit, or share any personal data, page contents, or browsing history with any server or third party.</p>
+
+  <footer>
+    Open-source under the MIT License &middot; <a href="https://github.com/cztchoice/CopyRightPlus">github.com/cztchoice/CopyRightPlus</a>
+  </footer>
 </body>
 </html>
