@@ -1,0 +1,17 @@
+{
+  "name": "copyright-plus-enable-copy",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "CopyRight+: Enable Right Click & Copy Chrome Extension (Manifest V3)",
+  "scripts": {
+    "test": "bun test",
+    "check": "bun scripts/check.js",
+    "verify": "bun run check && bun test",
+    "pack": "bun scripts/pack.js",
+    "release:pack": "bun run verify && bun run pack"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}
