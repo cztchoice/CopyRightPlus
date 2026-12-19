@@ -1,149 +1,94 @@
-let websites_List = [];
-let websitesLoaded = false;
+import { MODES, createRuleStore, getHostname, getSiteState } from './js/rules.js';
 
-function loadWebsitesList() {
-  return chrome.storage.local.get(['websites_List']).then(function(value) {
-    websites_List = Array.isArray(value.websites_List) ? value.websites_List : [];
-    websitesLoaded = true;
-    return websites_List;
-  });
-}
+const EXPECTED_PERM_ERR =
+  /cannot access contents of|cannot access a chrome:\/\/|missing host permission|extensions gallery|frame with id .* was removed|no tab with id/i;
 
-function getWebsitesList() {
-  if (websitesLoaded) {
-    return Promise.resolve(websites_List);
+export function createBackground({ store, tabs, scripting, logger = console }) {
+  async function getActiveTab() {
+    const [tab] = await tabs.query({ currentWindow: true, active: true });
+    return tab ?? null;
   }
-  return loadWebsitesList();
-}
 
-loadWebsitesList();
-
-chrome.storage.onChanged.addListener(function(changes, areaName) {
-  if (areaName === 'local' && changes.websites_List) {
-    websites_List = Array.isArray(changes.websites_List.newValue) ? changes.websites_List.newValue : [];
-    websitesLoaded = true;
-  }
-});
-
-chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
-  let text = request.text;
-  chrome.tabs.query({ currentWindow: true, active: true }, async function(tabs) {
-    if (tabs[0] && tabs[0].url) {  // Check if tabs[0].url is not undefined or null
-      let url;
+  async function inject(tabId, modeKeys, silentPermErrors = false) {
+    for (const key of modeKeys) {
+      const def = MODES[key];
+      const target = def.allFrames ? { tabId, allFrames: true } : { tabId };
       try {
-        url = (new URL(tabs[0].url)).hostname;
-      } catch (error) {
-        console.error('Error constructing URL:', error, 'from:', tabs[0].url);
-        return;
+        await scripting.executeScript({ target, files: def.files });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!silentPermErrors || !EXPECTED_PERM_ERR.test(msg)) {
+          logger.error('CopyRight+ injection failed:', key, tabId, err);
+        }
       }
-      await getWebsitesList();
-      state(url, text, tabs[0].id);
-      enableCopy(url, text, tabs[0].id);
     }
+  }
+
+  async function handleMessage(msg) {
+    if (!msg || typeof msg !== 'object') return { ok: false, error: 'Invalid message' };
+
+    if (msg.type === 'delete-rule') {
+      if (typeof msg.rule !== 'string' || !msg.rule.trim()) {
+        return { ok: false, error: 'Invalid rule' };
+      }
+      return { ok: true, rules: await store.deleteRule(msg.rule) };
+    }
+
+    const tab = await getActiveTab();
+    const hostname = getHostname(tab?.url);
+    if (!tab || tab.id == null || !hostname) {
+      return msg.type === 'get-state'
+        ? { ok: true, supported: false, tabId: tab?.id ?? null, state: { copy: false, absolute: false } }
+        : { ok: false, error: 'Unsupported page' };
+    }
+
+    if (msg.type === 'get-state') {
+      const state = getSiteState(await store.list(), hostname);
+      const activeModes = Object.keys(MODES).filter((key) => state[key]);
+      if (activeModes.length) await inject(tab.id, activeModes);
+      return { ok: true, supported: true, tabId: tab.id, state };
+    }
+
+    if (msg.type === 'set-mode') {
+      if (!Object.hasOwn(MODES, msg.mode) || typeof msg.enabled !== 'boolean') {
+        return { ok: false, error: 'Invalid mode' };
+      }
+      const { state } = await store.setMode(hostname, msg.mode, msg.enabled);
+      if (msg.enabled) await inject(tab.id, [msg.mode]);
+      return { ok: true, supported: true, tabId: tab.id, state };
+    }
+
+    return { ok: false, error: 'Unknown message' };
+  }
+
+  async function handleTabUpdated(tabId, changeInfo, tab) {
+    if (changeInfo?.status !== 'complete') return;
+    const hostname = getHostname(tab?.url);
+    if (!hostname) return;
+    const state = getSiteState(await store.list(), hostname);
+    const activeModes = Object.keys(MODES).filter((key) => state[key]);
+    if (activeModes.length) await inject(tabId, activeModes, true);
+  }
+
+  return { handleMessage, handleTabUpdated };
+}
+
+if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+  const bg = createBackground({
+    store: createRuleStore(chrome.storage),
+    tabs: chrome.tabs,
+    scripting: chrome.scripting,
   });
-  if (text === 'delete-url') {
-    deleteUrl(request.url);
-  }
-});
 
-chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
-  if (changeInfo.status === 'complete' && tab.url) {  // Check if tab.url is not undefined or null
-    let hostname;
-    try {
-      let url = new URL(tab.url);
-      if (!/^https?:$/.test(url.protocol)) {
-        return;
-      }
-      hostname = url.hostname;
-    } catch (error) {
-      console.error('Error constructing URL:', error, 'from:', tab.url);
-      return;
-    }
-    inject(tabId, hostname);
-  }
-});
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (!msg?.type) return false;
+    bg.handleMessage(msg)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  });
 
-function state(url, text, tabId) {
-  if (text === 'state') {
-    if (websites_List.indexOf(url + '#c') !== -1) {
-      chrome.runtime.sendMessage({
-        c: 'true'
-      });
-    }
-    if (websites_List.indexOf(url + '#a') !== -1) {
-      chrome.runtime.sendMessage({
-        a: 'true'
-      });
-    }
-    inject(tabId, url);
-  }
-}
-
-function enableCopy(url, text, tabId) {
-  if (text === 'c-true') {
-    websites_List.push(url + '#c');
-    inject(tabId, url);
-    saveData();
-  }
-  if (text === 'c-false') {
-    let index = websites_List.indexOf(url + '#c');
-    if (index > -1) {
-      websites_List.splice(index, 1);
-      saveData();
-    }
-  }
-  if (text === 'a-true') {
-    websites_List.push(url + '#a');
-    inject(tabId, url);
-    saveData();
-  }
-  if (text === 'a-false') {
-    let index = websites_List.indexOf(url + '#a');
-    if (index > -1) {
-      websites_List.splice(index, 1);
-      saveData();
-    }
-  }
-}
-
-async function inject(tabId, url) {
-  await getWebsitesList();
-  if (url !== undefined && url !== null) {
-    if (tabId !== undefined) {
-      if (websites_List.indexOf(url + '#c') !== -1) {
-        try {
-          await chrome.scripting.executeScript({
-            target: { tabId: tabId },
-            files: ['js/enable.js']
-          });
-        } catch (error) {
-          console.error('Error:', 'url:', url, '- tabId:', tabId, '\n', error);
-        }
-      }
-      if (websites_List.indexOf(url + '#a') !== -1) {
-        try {
-          await chrome.scripting.executeScript({
-            target: { tabId: tabId, allFrames: true },
-            files: ['js/enableA.js']
-          });
-        } catch (error) {
-          console.error('Error:', 'url:', url, '- tabId:', tabId, '\n', error);
-        }
-      }
-    }
-  }
-}
-
-function deleteUrl(url) {
-  let index = websites_List.indexOf(url);
-  if (index !== -1) {
-    websites_List.splice(index, 1);
-    saveData();
-  }
-}
-
-function saveData() {
-  chrome.storage.local.set({
-    'websites_List': websites_List
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    void bg.handleTabUpdated(tabId, changeInfo, tab);
   });
 }

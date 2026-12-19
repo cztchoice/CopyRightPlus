@@ -1,116 +1,76 @@
-let c = false;
-let a = false;
-let r = false;
+export async function initPopup({ document: doc, runtime, tabs, window: win }) {
+  const container = doc.querySelector('.container');
+  const stateBox = doc.querySelector('.state');
+  const stateText = doc.querySelector('.state span');
+  const copyImg = doc.querySelector('.enable-copy img');
+  const absImg = doc.querySelector('.abs-mode img');
+  const reloadBtn = doc.querySelector('.reload');
 
-chrome.runtime.sendMessage({
-    text: 'state'
-});
+  const ui = { supported: true, tabId: null, copy: false, absolute: false, needsReload: false, busy: false };
 
-chrome.runtime.onMessage.addListener(function(request) {
-    if (request.c === 'true') {
-        c = true;
+  function render() {
+    container?.classList.toggle('is-unsupported', !ui.supported);
+    stateBox?.classList.toggle('state--unsupported', !ui.supported);
+    if (!ui.supported) {
+      if (stateText) stateText.textContent = 'Unable to run on this page';
+      return;
     }
-    if (request.a === 'true') {
-        a = true;
+    if (copyImg) copyImg.src = ui.copy ? '/images/on.png' : '/images/off.png';
+    if (absImg) absImg.src = ui.absolute ? '/images/on.png' : '/images/off.png';
+    reloadBtn?.classList.toggle('is-visible', ui.needsReload);
+    if (stateText) stateText.textContent = ui.copy || ui.absolute ? 'Enabled' : 'Not Enabled';
+  }
+
+  async function toggle(mode) {
+    if (!ui.supported || ui.busy) return;
+    ui.busy = true;
+    const enabled = !ui[mode];
+    try {
+      const res = await runtime.sendMessage({ type: 'set-mode', mode, enabled });
+      if (!res?.ok) return;
+      ui.copy = Boolean(res.state?.copy);
+      ui.absolute = Boolean(res.state?.absolute);
+      if (!enabled) ui.needsReload = true;
+      render();
+    } finally {
+      ui.busy = false;
     }
-    state();
-});
+  }
 
-document.querySelector('.enable-copy').onclick = function () {
-    enableCopy();
-};
+  doc.querySelector('.enable-copy')?.addEventListener('click', () => void toggle('copy'));
+  doc.querySelector('.abs-mode')?.addEventListener('click', () => void toggle('absolute'));
+  doc.addEventListener('dragstart', (e) => e.preventDefault());
 
-document.querySelector('.abs-mode').onclick = function () {
-    CopyRightPlusMode();
-};
+  reloadBtn?.addEventListener('click', () => {
+    if (ui.tabId != null) tabs.reload(ui.tabId);
+    else tabs.reload();
+    win.close();
+  });
 
-document.querySelector('.reload').onclick = function () {
-    chrome.tabs.reload();
-    window.close();
-};
+  doc.querySelector('.settings')?.addEventListener('click', () => {
+    if (typeof runtime.openOptionsPage === 'function') runtime.openOptionsPage();
+    else tabs.create({ url: 'options.html' });
+    win.close();
+  });
 
-document.querySelector('.settings').addEventListener('click', function() {
-    chrome.tabs.create({
-        url: 'options.html'
-    });
-    window.close();
-});
-
-document.addEventListener('dragstart', function(e) {
-    e.preventDefault();
-    return false;
-});
-
-chrome.tabs.query({active: true, currentWindow: true}).then(function(tabs) {
-    let url = tabs[0].url;
-    if (!/^https?:\/\//i.test(url)) {
-        document.querySelector('.enable-copy').remove();
-        document.querySelector('.abs-mode').remove();
-        document.querySelector('.description').remove();
-        document.querySelector('.state').style = 'color: #a98e8e; height: 150px; display: grid; align-items: center;';
-        document.querySelector('.state span').innerHTML = 'Unable to run on this page';
+  try {
+    const res = await runtime.sendMessage({ type: 'get-state' });
+    ui.supported = Boolean(res?.ok && res.supported);
+    if (ui.supported) {
+      ui.tabId = res.tabId ?? null;
+      ui.copy = Boolean(res.state?.copy);
+      ui.absolute = Boolean(res.state?.absolute);
     }
-});
+  } catch {
+    ui.supported = false;
+  }
 
-function enableCopy(message) {
-    if (c === false) {
-        c = true;
-        message = {
-            text: 'c-true'
-        };
-        chrome.runtime.sendMessage(message);
-    } else {
-        c = false;
-        r = true;
-        message = {
-            text: 'c-false'
-        };
-        chrome.runtime.sendMessage(message);
-    }
-    state(r);
+  render();
+  return { getState: () => ({ ...ui }), toggle };
 }
 
-function CopyRightPlusMode(message) {
-    if (a == false) {
-        a = true;
-        message = {
-            text: 'a-true'
-        };
-        chrome.runtime.sendMessage(message);
-    } else {
-        a = false;
-        r = true;
-        message = {
-            text: 'a-false'
-        };
-        chrome.runtime.sendMessage(message);
-    }
-    state(r);
+if (typeof chrome !== 'undefined' && typeof document !== 'undefined') {
+  const boot = () => void initPopup({ document, runtime: chrome.runtime, tabs: chrome.tabs, window });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
 }
-
-function state(r) {
-    if (c === true) {
-        document.querySelector('.enable-copy img').src = 'images/on.png';
-    } else {
-        document.querySelector('.enable-copy img').src = 'images/off.png';
-        if (r == true)
-            reload();
-    }
-    if (a === true) {
-        document.querySelector('.abs-mode img').src = 'images/on.png';
-    } else {
-        document.querySelector('.abs-mode img').src = 'images/off.png';
-        if (r == true)
-            reload();
-    }
-    if (c === false && a === false) {
-        document.querySelector('.state span').innerHTML = 'Not Enabled';
-    } else {
-        document.querySelector('.state span').innerHTML = 'Enabled';
-    }
-}
-
-function reload() {
-    document.querySelector('.reload').style.display = 'flex';
-}
-
