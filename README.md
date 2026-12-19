@@ -2,7 +2,7 @@
 
 A lightweight, zero-build Chrome Manifest V3 extension that restores text selection, copying, and right-click context menus on restricted websites.
 
-Available on the [Chrome Web Store](https://chrome.google.com/webstore/detail/copyright%20-enable-right-c/pkoccklolohdacbfooifnpebakpbeipc) & [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/copyright-enable-copy-/inmkjedjdhgpknjogbjomhnbgdccckkg).
+Available on the [Chrome Web Store](https://chromewebstore.google.com/detail/copyright+-enable-right-c/kbaclinpcndpdnephhcdgimdgnmbnckk).
 
 ![Extension Preview](https://github.com/TechnoMare/Enable-Copy/assets/96228020/2d067cd2-d38a-4049-99fc-9526f09e76e7)
 
