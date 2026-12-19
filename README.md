@@ -4,7 +4,7 @@ A lightweight, zero-build Chrome Manifest V3 extension that restores text select
 
 Available on the [Chrome Web Store](https://chromewebstore.google.com/detail/copyright+-enable-right-c/kbaclinpcndpdnephhcdgimdgnmbnckk).
 
-![Extension Preview](https://github.com/TechnoMare/Enable-Copy/assets/96228020/2d067cd2-d38a-4049-99fc-9526f09e76e7)
+![Extension Preview](docs/preview.png)
 
 ## Features
 
