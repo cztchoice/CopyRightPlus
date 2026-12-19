@@ -17,6 +17,7 @@
   },
   "options_page": "options.html",
   "permissions": ["activeTab", "storage", "scripting"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "icons": {
     "16": "images/16px.png",
     "48": "images/48px.png",

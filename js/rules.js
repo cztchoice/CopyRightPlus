@@ -15,6 +15,12 @@ export const MODES = Object.freeze({
   }),
 });
 
+export function getOriginPatterns(hostname) {
+  const host = typeof hostname === 'string' ? hostname.trim().toLowerCase() : '';
+  if (!host || /[\s#]/.test(host)) return [];
+  return [`https://${host}/*`, `http://${host}/*`];
+}
+
 export function getHostname(rawUrl) {
   if (typeof rawUrl !== 'string') return null;
   try {

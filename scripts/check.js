@@ -15,6 +15,10 @@ check(manifest.manifest_version === 3, 'manifest_version must be 3');
 check(manifest.background?.service_worker === 'background.js' && manifest.background?.type === 'module', 'background must be ESM service worker');
 check(manifest.options_page === 'options.html', 'options_page must be options.html');
 check(!('host_permissions' in manifest), 'host_permissions must not be declared');
+check(
+  JSON.stringify([...(manifest.optional_host_permissions ?? [])].sort()) === JSON.stringify(['http://*/*', 'https://*/*']),
+  'optional_host_permissions must be strictly ["http://*/*", "https://*/*"]'
+);
 check(JSON.stringify([...(manifest.permissions ?? [])].sort()) === JSON.stringify(['activeTab', 'scripting', 'storage']), 'permissions must be activeTab/scripting/storage');
 check(pkg.version === manifest.version, `package.json (${pkg.version}) must match manifest.json (${manifest.version})`);
 

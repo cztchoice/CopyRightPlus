@@ -10,8 +10,8 @@ Available on the [Chrome Web Store](https://chrome.google.com/webstore/detail/co
 
 - **Enable Copy**: Restores selection and clipboard actions on the main page (`user-select: text`, inline handler reset, capture-phase propagation control for `copy`, `cut`, `paste`, `select`, `selectstart`) while minimizing interference with normal page interactions.
 - **CopyRight+ Mode (Absolute Mode)**: Stronger unlock across the main page and all `iframe`s by intercepting additional mouse, keyboard, drag, and `contextmenu` events in the capture phase.
-- **Per-Site Rules**: Saved per hostname in `chrome.storage.local` and editable from the Options page.
-- **Minimal Permissions**: Only `activeTab`, `storage`, and `scripting` (no `host_permissions`).
+- **Per-Site Rules & Opt-In Auto-Enable**: Saved per hostname in `chrome.storage.local` and editable from the Options page. Enabling a mode never prompts for site permissions; optionally toggle **Auto-Enable** in the popup to grant persistent permission for that single domain so it unlocks automatically on revisit.
+- **Minimal Permissions**: Only `activeTab`, `storage`, `scripting`, and opt-in `optional_host_permissions` (zero install-time site warnings).
 
 ## Load Unpacked
 

@@ -122,7 +122,13 @@ test('background activates saved rules, toggles modes, handles cold delete and t
   });
 
   const stateRes = await bg.handleMessage({ type: 'get-state' });
-  expect(stateRes).toEqual({ ok: true, supported: true, tabId: 7, state: { copy: true, absolute: false } });
+  expect(stateRes).toEqual({
+    ok: true,
+    supported: true,
+    hostname: 'example.com',
+    tabId: 7,
+    state: { copy: true, absolute: false },
+  });
   expect(executed[0]).toEqual({ target: { tabId: 7 }, files: MODES.copy.files });
 
   const setRes = await bg.handleMessage({ type: 'set-mode', mode: 'absolute', enabled: true });
@@ -185,6 +191,87 @@ test('popup renders state, toggles modes, shows reload on disable, and handles u
   });
   expect(els['.container'].classList.contains('is-unsupported')).toBe(true);
   expect(els['.state span'].textContent).toBe('Unable to run on this page');
+});
+
+test('popup Auto-Enable stays disabled until a mode is on, requests/revokes single-site origins, and cleans up on rule removal', async () => {
+  const storage = fakeStorage([]);
+  const grantedOrigins = new Set();
+  let allowNextRequest = true;
+  const permissions = {
+    async contains({ origins }) { return origins.every((o) => grantedOrigins.has(o)); },
+    async request({ origins }) {
+      if (!allowNextRequest) return false;
+      for (const o of origins) grantedOrigins.add(o);
+      return true;
+    },
+    async remove({ origins }) {
+      for (const o of origins) grantedOrigins.delete(o);
+      return true;
+    },
+  };
+
+  const bg = createBackground({
+    store: createRuleStore(storage),
+    tabs: { async query() { return [{ id: 5, url: 'https://news.example.com/a' }]; } },
+    scripting: { async executeScript() {} },
+    permissions,
+  });
+
+  const els = {
+    '.container': fakeEl(),
+    '.state': fakeEl(),
+    '.state span': fakeEl('span'),
+    '.enable-copy': fakeEl(),
+    '.enable-copy img': fakeEl('img'),
+    '.abs-mode': fakeEl(),
+    '.abs-mode img': fakeEl('img'),
+    '.auto-enable': fakeEl(),
+    '.auto-enable img': fakeEl('img'),
+    '.reload': fakeEl(),
+    '.settings': fakeEl(),
+  };
+
+  const popup = await initPopup({
+    document: fakeDoc(els),
+    runtime: { sendMessage: (m) => bg.handleMessage(m) },
+    tabs: { reload() {}, create() {} },
+    permissions,
+    window: { close() {} },
+  });
+
+  // Disabled when no mode is active; clicking does NOT prompt for permission
+  expect(els['.auto-enable'].classList.contains('is-disabled')).toBe(true);
+  await popup.toggleAutoEnable();
+  expect(grantedOrigins.size).toBe(0);
+
+  // Turning on Enable Copy unlocks Auto-Enable without prompting
+  await popup.toggle('copy');
+  expect(els['.auto-enable'].classList.contains('is-disabled')).toBe(false);
+  expect(grantedOrigins.size).toBe(0);
+
+  // Denied permission leaves Auto-Enable off
+  allowNextRequest = false;
+  await popup.toggleAutoEnable();
+  expect(els['.auto-enable img'].src).toBe('/images/off.png');
+
+  // Granted permission requests exact site origins
+  allowNextRequest = true;
+  await popup.toggleAutoEnable();
+  expect([...grantedOrigins].sort()).toEqual(['http://news.example.com/*', 'https://news.example.com/*']);
+  expect(els['.auto-enable img'].src).toBe('/images/on.png');
+
+  // Turning off last mode automatically revokes site permission & disables Auto-Enable
+  await popup.toggle('copy');
+  expect(grantedOrigins.size).toBe(0);
+  expect(els['.auto-enable'].classList.contains('is-disabled')).toBe(true);
+  expect(els['.auto-enable img'].src).toBe('/images/off.png');
+
+  // Deleting last rule via options also revokes site permission
+  await popup.toggle('absolute');
+  await popup.toggleAutoEnable();
+  expect(grantedOrigins.size).toBe(2);
+  await bg.handleMessage({ type: 'delete-rule', rule: 'news.example.com#a' });
+  expect(grantedOrigins.size).toBe(0);
 });
 
 test('options renders safely with textContent, shows manifest version, deletes and live-syncs', async () => {

@@ -20,6 +20,7 @@ div, img {
 
 .container.is-unsupported .enable-copy,
 .container.is-unsupported .abs-mode,
+.container.is-unsupported .auto-enable,
 .container.is-unsupported .description {
   display: none;
 }
@@ -138,13 +139,20 @@ div, img {
 }
 
 .enable-copy:hover,
-.abs-mode:hover {
+.abs-mode:hover,
+.auto-enable:not(.is-disabled):hover {
   background: #ece9e3;
 }
 
 .enable-copy:active,
-.abs-mode:active {
+.abs-mode:active,
+.auto-enable:not(.is-disabled):active {
   background: #e4e1d9;
+}
+
+.auto-enable.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .reload:hover {
